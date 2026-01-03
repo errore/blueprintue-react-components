@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import renderCssContent from './assets/bue-render/render.css?raw';
-import renderJsContent from './assets/bue-render/render.js?raw';
+import renderCss from './assets/bue-render/render.css?raw';
+import renderJs from './assets/bue-render/render.js?raw';
 
 interface BlueprintViewerProps {
   blueprintData: string;
@@ -15,130 +15,95 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
   type = 'blueprint',
   onReady
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
 
+  // 使用 useRef 来引用 DOM 元素
+  const playgroundRef = useRef<HTMLDivElement>(null);
+  
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    // 清空容器
-    containerRef.current.innerHTML = '';
-
-    // 创建 playground 容器
-    const playgroundDiv = document.createElement('div');
-    playgroundDiv.className = 'block__element--iframe';
-    playgroundDiv.id = 'blueprint-render-playground';
-    playgroundDiv.style.height = height; // 关键：设置高度
-    playgroundDiv.style.width = '100%'; // 关键：设置宽度
-    playgroundDiv.style.display = 'block'; // 兼容性更好
-    playgroundDiv.style.minHeight = height; // 确保有最小高度
-
-    // 创建 handler
-    const handlerDiv = document.createElement('div');
-    handlerDiv.className = 'expander-bar-handler';
-    handlerDiv.id = 'handler';
-    // 可选：设置 handlerDiv 的样式
-    // handlerDiv.style.width = '100%';
-
-    // 创建 textarea 存储蓝图数据
-    const textarea = document.createElement('textarea');
-    textarea.id = 'code_to_copy';
-    textarea.style.display = 'none';
-    textarea.value = blueprintData;
-
-    containerRef.current.appendChild(playgroundDiv);
-    containerRef.current.appendChild(handlerDiv);
-    containerRef.current.appendChild(textarea);
-
-    // 动态加载 CSS
-    function ensureCssLoaded(callback: () => void) {
-      let style = document.getElementById('bue-render-css') as HTMLStyleElement | null;
-      if (style) {
-        // 已经加载过
-        callback();
-      } else {
-        style = document.createElement('style');
-        style.id = 'bue-render-css';
-        style.textContent = renderCssContent;
-        document.head.appendChild(style);
-        callback();
-      }
-    }
-
-    function setBueRenderHeight() {
-      // 强制设置 .bue-render 容器高度
-      const bueRender = playgroundDiv.querySelector('.bue-render') as HTMLElement;
-      if (bueRender) {
-        bueRender.style.height = height;
-        bueRender.style.minHeight = height;
-        bueRender.style.maxHeight = height;
-        bueRender.style.width = '100%';
-        bueRender.style.display = 'block';
-      }
-    }
-
-    // 确保 playgroundDiv 有高度再初始化
-    function waitForLayoutAndStart(fn: () => void, retry = 0) {
-      setTimeout(() => {
-        if (playgroundDiv.offsetHeight > 0 || retry > 5) {
-          fn();
-        } else {
-          waitForLayoutAndStart(fn, retry + 1);
+    let renderInstance: any = null;
+    
+    const loadAndRender = async () => {
+      try {
+        // 应用CSS样式
+        applyCSS();
+        
+        // 初始化 BlueprintUE 渲染引擎
+        initializeBlueprintUE();
+        
+        // 确保容器元素存在
+        if (!playgroundRef.current) {
+          throw new Error('Playground container not found');
         }
-      }, 20);
-    }
-
-    function startRender() {
-      waitForLayoutAndStart(() => {
-        try {
-          new (window as any).blueprintUE.render.Main(
-            textarea.value,
-            playgroundDiv,
-            { type: type, height: height } // 确保传递字符串形式的高度
-          ).start(function(success: boolean, err?: any) {
-            setTimeout(setBueRenderHeight, 0); // 渲染后再设置一次
-            if (onReady) onReady(success, err);
-          });
-        } catch (err) {
-          if (onReady) onReady(false, err);
-        }
-      });
-    }
-
-    function ensureJsLoadedAndRender() {
-      if (
-        typeof (window as any).blueprintUE !== 'undefined' &&
-        typeof (window as any).blueprintUE.render !== 'undefined' &&
-        typeof (window as any).blueprintUE.render.Main !== 'undefined'
-      ) {
-        startRender();
-      } else {
-        // 动态加载 JS
-        const script = document.createElement('script');
-        script.textContent = renderJsContent;
-        script.async = true;
-        script.onload = startRender;
-        script.onerror = (e) => onReady && onReady(false, e);
-        document.body.appendChild(script);
+        
+        // 创建渲染实例并启动
+        renderInstance = new window.blueprintUE.render.Main(
+          blueprintData,
+          playgroundRef.current,
+          { type: type, height: height }
+        );
+        
+        renderInstance.start();
+        
+        // 通知初始化成功
+        onReady?.(true);
+      } catch (error) {
+        console.error('Failed to render blueprint:', error);
+        onReady?.(false, error);
       }
-    }
-
-    ensureCssLoaded(ensureJsLoadedAndRender);
-
-    return () => {
-      containerRef.current && (containerRef.current.innerHTML = '');
     };
-  }, [blueprintData, height, type, onReady]);
+    
+    loadAndRender();
+    
+    // 组件卸载时清理
+    return () => {
+      if (renderInstance && renderInstance.stop) {
+        renderInstance.stop();
+      }
+    };
+  }, [blueprintData, height, type]);
+
+  function initializeBlueprintUE() {
+    try {
+      // 执行render.js代码
+      const script = new Function(renderJs);
+      script();
+
+      // 验证BlueprintUE是否正确初始化
+      if (!window.blueprintUE || !window.blueprintUE.render || !window.blueprintUE.render.Main) {
+        throw new Error('BlueprintUE render engine failed to initialize');
+      }
+
+    } catch (error) {
+      console.error('Failed to initialize BlueprintUE render engine:', error);
+      throw error;
+    }
+  }
+
+  // 应用CSS样式到页面
+  function applyCSS() {
+    const styleId = 'blueprintue-render-css';
+    
+    // 检查是否已经添加过样式
+    if (document.getElementById(styleId)) {
+      return;
+    }
+    
+    const style = document.createElement('style');
+    style.id = styleId;
+    style.textContent = renderCss;
+    document.head.appendChild(style);
+  }
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        minHeight: height,
-        height: height,
-        width: '100%',
-        display: 'block',
-        position: 'relative'
+    <div 
+      ref={playgroundRef} 
+      style={{ 
+        height,
+        margin: 0,
+        padding: 0,
+        overflow: 'hidden'
       }}
+      className="blueprint-viewer-container"
     />
   );
 };
