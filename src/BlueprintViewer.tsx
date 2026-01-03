@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react';
+import renderJsUrl from './assets/bue-render/render.js?url';
+import renderCssUrl from './assets/bue-render/render.css?url';
 
 interface BlueprintViewerProps {
   blueprintData: string;
@@ -12,7 +14,6 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
   blueprintData,
   height = '643px',
   type = 'blueprint',
-  bueRenderPath = './bue-render',
   onReady
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -63,7 +64,7 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
         css = document.createElement('link');
         css.id = 'bue-render-css';
         css.rel = 'stylesheet';
-        css.href = `${bueRenderPath}/render.css`;
+        css.href = renderCssUrl;
         (css as any)._loaded = false;
         css.onload = () => {
           (css as any)._loaded = true;
@@ -123,7 +124,7 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
       } else {
         // 动态加载 JS
         const script = document.createElement('script');
-        script.src = `${bueRenderPath}/render.js`;
+        script.src = renderJsUrl;
         script.async = true;
         script.onload = startRender;
         script.onerror = (e) => onReady && onReady(false, e);
@@ -136,7 +137,7 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
     return () => {
       containerRef.current && (containerRef.current.innerHTML = '');
     };
-  }, [blueprintData, bueRenderPath, height, type, onReady]);
+  }, [blueprintData, height, type, onReady]);
 
   return (
     <div
