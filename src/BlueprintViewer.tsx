@@ -1,12 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import renderJsUrl from './assets/bue-render/render.js?url';
-import renderCssUrl from './assets/bue-render/render.css?url';
+import renderCssContent from './assets/bue-render/render.css?raw';
+import renderJsContent from './assets/bue-render/render.js?raw';
 
 interface BlueprintViewerProps {
   blueprintData: string;
   height?: string;
   type?: string;
-  bueRenderPath?: string;
   onReady?: (success: boolean, error?: any) => void;
 }
 
@@ -52,25 +51,16 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
 
     // 动态加载 CSS
     function ensureCssLoaded(callback: () => void) {
-      let css = document.getElementById('bue-render-css') as HTMLLinkElement | null;
-      if (css) {
+      let style = document.getElementById('bue-render-css') as HTMLStyleElement | null;
+      if (style) {
         // 已经加载过
-        if ((css as any)._loaded) {
-          callback();
-        } else {
-          css.addEventListener('load', callback, { once: true });
-        }
+        callback();
       } else {
-        css = document.createElement('link');
-        css.id = 'bue-render-css';
-        css.rel = 'stylesheet';
-        css.href = renderCssUrl;
-        (css as any)._loaded = false;
-        css.onload = () => {
-          (css as any)._loaded = true;
-          callback();
-        };
-        document.head.appendChild(css);
+        style = document.createElement('style');
+        style.id = 'bue-render-css';
+        style.textContent = renderCssContent;
+        document.head.appendChild(style);
+        callback();
       }
     }
 
@@ -124,7 +114,7 @@ const BlueprintViewer: React.FC<BlueprintViewerProps> = ({
       } else {
         // 动态加载 JS
         const script = document.createElement('script');
-        script.src = renderJsUrl;
+        script.textContent = renderJsContent;
         script.async = true;
         script.onload = startRender;
         script.onerror = (e) => onReady && onReady(false, e);
