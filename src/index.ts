@@ -1,1 +1,1 @@
-export { default as BlueprintViewer } from './BlueprintViewer';
+export { default as BlueprintViewer } from './BlueprintViewer.js';

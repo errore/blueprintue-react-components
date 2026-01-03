@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import BlueprintViewer from './BlueprintViewer';
+import BlueprintViewer from './BlueprintViewer.js';
 
 // 示例蓝图数据
 const sampleBlueprintData = `Begin Object Class=/Script/BlueprintGraph.K2Node_FunctionEntry Name="K2Node_FunctionEntry_0"
